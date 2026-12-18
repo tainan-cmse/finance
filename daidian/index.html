@@ -250,7 +250,8 @@ $('loginForm').addEventListener('submit', async e => {
     drawDrafts(j.drafts || []); FORM = j.form || null;
     $('rProject').replaceChildren(new Option('（不指定）', ''), ...(j.projects || []).map(p => new Option(p, p)));
     $('hello').textContent = GUEST ? '人員請款單' : j.name + '，你好'; $('who').hidden = false;
-    $('login').hidden = true; $('tabs').hidden = GUEST;
+    ADMIN = !!j.admin;
+    $('login').hidden = true; $('tabs').hidden = GUEST || !ADMIN;
     if (GUEST) { tab(true); if (!FORM) showCode(j.formErr); else showForm(); return; }
     setMode('create');
     $('project').replaceChildren(...(j.projects || []).filter(p => p !== '其他').map(p => new Option(p, p)), new Option('其他', '其他'));
@@ -313,7 +314,7 @@ $('send').addEventListener('click', async e => {
 });
 
 // ───────── 分頁 ─────────
-let GUEST = false, UNITS = [], NEEDS = [];
+let GUEST = false, ADMIN = false, UNITS = [], NEEDS = [];
 function tab(b) {
   $('tabA').setAttribute('aria-selected', String(!b)); $('tabB').setAttribute('aria-selected', String(b));
   $('form').hidden = b; $('mine').hidden = b || !$('list').childElementCount && !$('sum').childElementCount;
