@@ -45,6 +45,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margi
 .sigpad{width:100%;height:170px;background:#fff;border:1px solid var(--line);border-radius:10px;touch-action:none;display:block}
 .calc{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center}.calc input{max-width:160px}.calc b{font-size:20px}
 .big{font-size:15px;padding:8px 12px;background:var(--soft);border-radius:9px}
+body.guest .co{display:none!important}body.fix .payee{display:none!important}body:not(.guest) .guestOnly{display:none!important}
 .req::after{content:" *";color:var(--accent)}
 </style>
 </head>
@@ -114,10 +115,16 @@ fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margi
   <div class="sum" id="sum"></div>
   <div id="list"></div>
 </section>
+<section class="card" id="rpend" hidden>
+  <h2>外部填的，待補費用</h2>
+  <div class="mute">外部人員用通用密碼填的請款單，費用和撥款單位要由誠美補上，補完才會產生正式 PDF。</div>
+  <div id="rpList"></div>
+</section>
+
 <section class="card" id="rform" hidden>
-  <h2>人員請款單</h2>
-  <div class="mute">講師、演出、臨時人員等沒有發票的費用，請在這裡填。填完簽名送出，可以下載 Word 或存成 PDF。</div>
-  <fieldset><legend>基本資料</legend>
+  <h2 id="rTitle">人員請款單</h2>
+  <div class="mute" id="rIntro">講師、演出、臨時人員等沒有發票的費用，請在這裡填。填完簽名送出，可以下載 Word 或存成 PDF。</div>
+  <fieldset class="payee"><legend>基本資料</legend>
     <div class="grid">
       <label><span class="req">姓名</span><input id="rName" maxlength="30" autocomplete="name"></label>
       <label><span class="req">身分證字號</span><input id="rId" maxlength="10" autocapitalize="characters" placeholder="例：A123456789"></label>
@@ -127,11 +134,11 @@ fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margi
     <label class="chk"><input type="checkbox" id="rSame" checked> 通訊地址同戶籍地址</label>
     <label id="rMailBox" hidden>通訊地址<input id="rMail" maxlength="120"></label>
   </fieldset>
-  <fieldset><legend>費用</legend>
+  <fieldset class="co"><legend>費用</legend>
     <label><span class="req">費用摘要</span><textarea id="rReason" rows="2" maxlength="300" placeholder="例：12/20 工作坊講師鐘點費 2 小時"></textarea></label>
     <div class="grid">
-      <label>專案<select id="rProject"></select></label>
-      <label>所得類別<select id="rKind">
+      <label class="co">專案<select id="rProject"></select></label>
+      <label class="co">所得類別<select id="rKind">
         <option value="9B">講演鐘點費、稿費（9B）</option>
         <option value="9A">執行業務（9A）</option>
         <option value="50">兼職薪資（50）</option>
@@ -140,16 +147,17 @@ fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margi
     </div>
     <div class="calc">
       <span class="req">費用金額</span><input id="rAmt" class="amt" type="number" inputmode="numeric" min="1" step="1">
-      <span>代扣所得稅</span><input id="rTax" type="number" inputmode="numeric" min="0" step="1" value="0">
-      <span>代扣二代健保</span><input id="rNhi" type="number" inputmode="numeric" min="0" step="1" value="0">
-      <span>代扣其它（匯費）</span><input id="rFee" type="number" inputmode="numeric" min="0" step="1" value="30">
-      <span>給付淨額</span><b id="rNet" class="num" style="text-align:left">0</b>
+      <span class="co">代扣所得稅</span><input class="co" id="rTax" type="number" inputmode="numeric" min="0" step="1" value="0">
+      <span class="co">代扣二代健保</span><input class="co" id="rNhi" type="number" inputmode="numeric" min="0" step="1" value="0">
+      <span class="co">代扣其它（匯費）</span><input class="co" id="rFee" type="number" inputmode="numeric" min="0" step="1" value="30">
+      <span class="co">給付淨額</span><b class="co" id="rNet" class="num" style="text-align:left">0</b>
     </div>
     <div class="big" id="rBig">費用總額：新臺幣　元整</div>
-    <div class="mute">代扣金額依所得類別自動試算（9A／9B 單次超過 2 萬扣 10% 所得稅、滿 2 萬扣 2.11% 二代健保），可以改；會計會再確認。</div>
+    <div class="mute co">代扣金額依所得類別自動試算（9A／9B 單次超過 2 萬扣 10% 所得稅、滿 2 萬扣 2.11% 二代健保），可以改；會計會再確認。</div>
   </fieldset>
-  <fieldset><legend>撥款單位</legend><div id="rUnits" style="display:grid;gap:6px"></div></fieldset>
-  <fieldset><legend>收款帳戶</legend>
+  <div class="note guestOnly mute">費用金額、代扣、撥款單位由誠美填寫，你不用填。</div>
+  <fieldset class="co"><legend>撥款單位</legend><div id="rUnits" style="display:grid;gap:6px"></div></fieldset>
+  <fieldset class="payee"><legend>收款帳戶</legend>
     <div class="grid">
       <label><span class="req">銀行</span><input id="rBank" maxlength="30" placeholder="例：台灣銀行"></label>
       <label>分行<input id="rBranch" maxlength="30"></label>
@@ -157,13 +165,13 @@ fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margi
       <label><span class="req">戶名</span><input id="rHolder" maxlength="30"></label>
     </div>
   </fieldset>
-  <fieldset><legend>應附資料</legend><div class="mute">勾選並上傳，照片或 PDF 都可以。</div><div id="rNeeds"></div>
+  <fieldset class="payee"><legend>應附資料</legend><div class="mute">勾選並上傳，照片或 PDF 都可以。</div><div id="rNeeds"></div>
     <input type="file" id="rFile" accept="image/*,application/pdf" hidden></fieldset>
-  <fieldset><legend>領款人簽名</legend>
+  <fieldset class="payee"><legend>領款人簽名</legend>
     <canvas class="sigpad" id="sigB" aria-label="簽名區"></canvas><button type="button" class="link" data-clear="sigB">清除重簽</button>
     <div class="mute">送出即表示上述資料正確，並同意公司為請款、扣繳申報使用這些個人資料。</div>
   </fieldset>
-  <div><button class="pri" id="rSend">簽名送出</button></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="rSend">簽名送出</button><button type="button" id="rCancel" hidden>取消</button></div>
 </section>
 
 <section class="card" id="rdone" hidden>
@@ -222,8 +230,9 @@ $('loginForm').addEventListener('submit', async e => {
   try {
     const j = await call('login');
     $('co').textContent = j.company || $('co').textContent;
-    GUEST = !!j.guest; UNITS = j.units || ['誠美社會企業']; NEEDS = j.needs || ['身分證影印本', '匯款資料']; HASBANK = !!j.hasBank;
+    GUEST = !!j.guest; document.body.classList.toggle('guest', GUEST); UNITS = j.units || ['誠美社會企業']; NEEDS = j.needs || ['身分證影印本', '匯款資料']; HASBANK = !!j.hasBank;
     drawUnits(UNITS); drawNeeds();
+    drawPending(j.pending || []);
     $('rProject').replaceChildren(new Option('（不指定）', ''), ...(j.projects || []).map(p => new Option(p, p)));
     $('hello').textContent = GUEST ? '人員請款單' : j.name + '，你好'; $('who').hidden = false;
     $('login').hidden = true; $('tabs').hidden = GUEST;
@@ -292,7 +301,7 @@ let GUEST = false, UNITS = [], NEEDS = [];
 function tab(b) {
   $('tabA').setAttribute('aria-selected', String(!b)); $('tabB').setAttribute('aria-selected', String(b));
   $('form').hidden = b; $('mine').hidden = b || !$('list').childElementCount && !$('sum').childElementCount;
-  $('rform').hidden = !b; $('rdone').hidden = true; $('title').textContent = b ? '人員請款單' : '代墊款填報';
+  $('rform').hidden = !b; $('rdone').hidden = true; $('rpend').hidden = !b || GUEST || !PENDING.length; if (FIX) endFix(); $('title').textContent = b ? '人員請款單' : '代墊款填報';
   document.querySelector('.tax').hidden = b; if (b) sizePad('sigB'); say('');
 }
 $('tabA').onclick = () => tab(false); $('tabB').onclick = () => tab(true);
@@ -375,7 +384,7 @@ function receiptHtml(o) {
   const b = o.bank || {}, box = on => on ? '■' : '□', other = o.unit && !UNITS.includes(o.unit);
   const units = UNITS.map(u => `${box(o.unit === u)}${esc(u)}`).concat([`${box(other)}其他${other ? '：' + esc(o.unit) : '＿＿＿＿＿＿'}`]).join('<br>');
   const needs = NEEDS.map(n => `${box((o.needs || []).includes(n))}${esc(n)}`).join('　');
-  const net = o.amount - o.tax - o.nhi - o.fee;
+  const net = o.amount - o.tax - o.nhi - o.fee, B = n => o.blank ? '　　　　' : m(n);
   const imgs = (o.images || []).map(x => `<div class="att"><div>${esc(x.kind)}</div><img src="${x.data}" style="max-width:16cm;max-height:11cm"></div>`).join('');
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>人員請款單_${esc(o.name)}</title><style>
 @page{size:A4;margin:16mm}body{font-family:"Noto Serif TC","PMingLiU","新細明體",serif;font-size:12pt;color:#000;margin:0}
@@ -391,8 +400,8 @@ td.k{width:13%;white-space:nowrap;text-align:center;vertical-align:middle;text-d
 <tr><td class="k">基本資料</td><td style="width:46%"><div class="ln">姓名：${esc(o.name)}</div><div class="ln">身分證字號：${esc(o.idno)}</div><div class="ln">聯絡電話：${esc(o.tel)}</div><div class="ln">戶籍地址：${esc(o.addr)}</div><div class="ln">通訊地址：${esc(o.mail)}</div>
 <div class="ln" style="margin-top:8px">匯款帳戶：${esc([b.bank, b.branch].filter(Boolean).join(' '))}</div><div class="ln">帳號：${esc(b.account)}</div><div class="ln">戶名：${esc(b.holder)}</div></td>
 <td><div class="ln">領款人(簽章)：</div><div><img src="${o.sig}" width="240" height="${Math.round(240 * (o.sigRatio || 0.3))}"></div><div class="ln">領款日：</div><div style="text-align:center">${roc(o.date)}</div></td></tr>
-<tr><td class="k">費用摘要</td><td>${esc(o.reason)}</td><td><div class="ln">費用金額：${m(o.amount)} 元</div><div class="ln">代扣所得稅：${m(o.tax)} 元</div><div class="ln">代扣二代健保：${m(o.nhi)} 元</div><div class="ln">代扣其它：${m(o.fee)} 元匯費</div><div class="ln">給付淨額：${m(net)} 元</div></td></tr>
-<tr><td></td><td colspan="2">費用總額：新臺幣 ${bigNum(o.amount)} 元整</td></tr>
+<tr><td class="k">費用摘要</td><td>${esc(o.reason)}</td><td><div class="ln">費用金額：${B(o.amount)} 元</div><div class="ln">代扣所得稅：${B(o.tax)} 元</div><div class="ln">代扣二代健保：${B(o.nhi)} 元</div><div class="ln">代扣其它：${B(o.fee)} 元匯費</div><div class="ln">給付淨額：${B(net)} 元</div></td></tr>
+<tr><td></td><td colspan="2">費用總額：新臺幣 ${o.blank ? '　　　　　　' : bigNum(o.amount)} 元整</td></tr>
 <tr><td class="k">撥款單位</td><td colspan="2">${units}</td></tr>
 <tr><td class="k">應附資料</td><td colspan="2">${needs}</td></tr>
 </table>
@@ -406,18 +415,19 @@ $('rSend').addEventListener('click', async e => {
   const b = e.target, v = id => $(id).value.trim();
   const unitEl = document.querySelector('input[name=unit]:checked'), unit = unitEl && unitEl.value === '其他' ? ($('rUnitOther').value.trim() || '其他') : unitEl ? unitEl.value : UNITS[0];
   const d = { name: v('rName'), idno: v('rId').toUpperCase(), tel: v('rTel'), addr: v('rAddr'), mail: $('rSame').checked ? v('rAddr') : (v('rMail') || v('rAddr')), reason: v('rReason'), project: $('rProject').value, kind: $('rKind').value,
-    amount: int('rAmt'), tax: int('rTax'), nhi: int('rNhi'), fee: int('rFee'), unit, bank: { bank: v('rBank'), branch: v('rBranch'), account: v('rAcct'), holder: v('rHolder') },
+    amount: int('rAmt'), tax: GUEST ? 0 : int('rTax'), nhi: GUEST ? 0 : int('rNhi'), fee: GUEST ? 0 : int('rFee'), unit: GUEST ? '' : unit, project: GUEST ? '' : $('rProject').value, bank: { bank: v('rBank'), branch: v('rBranch'), account: v('rAcct'), holder: v('rHolder') },
     needs: [...document.querySelectorAll('[data-need]')].filter(c => c.checked).map(c => c.value), sig: sigData('sigB') };
   const need = [[d.name, '請填姓名', 'rName'], [/^[A-Z][A-D1289]\d{8}$/.test(d.idno), '身分證字號格式不對（例：A123456789）', 'rId'], [d.tel, '請填聯絡電話', 'rTel'], [d.addr, '請填戶籍地址', 'rAddr'], [d.reason, '請填費用摘要', 'rReason'], [d.amount > 0, '請填費用金額', 'rAmt'],
     [d.amount - d.tax - d.nhi - d.fee > 0, '給付淨額要大於 0', 'rAmt'], [d.bank.bank, '請填銀行', 'rBank'], [d.bank.account, '請填帳號', 'rAcct'], [d.bank.holder, '請填戶名', 'rHolder'], [d.sig, '請在簽名框簽名', 'sigB']];
-  for (const [ok, t, id] of need) if (!ok) { say(t); $(id).scrollIntoView({ block: 'center' }); if ($(id).focus) $(id).focus(); return; }
+  if (FIX) return completeFix(b, d);
+  for (const [ok, t, id] of need) if (GUEST && ['rReason', 'rAmt'].includes(id)) continue; else if (!ok) { say(t); $(id).scrollIntoView({ block: 'center' }); if ($(id).focus) $(id).focus(); return; }
   b.disabled = true; b.textContent = '送出中…'; say('');
   try {
     const j = await call('receipt', { ...d, files: rFiles.map(f => ({ kind: f.kind, data: f.data })) });
     const c = $('sigB');
-    lastR = { ...d, date: j.date || today(), sigRatio: c.height / c.width, images: rFiles.filter(f => f.type === 'img') };
+    lastR = { ...d, blank: GUEST, unit: GUEST ? '' : d.unit, date: j.date || today(), sigRatio: c.height / c.width, images: rFiles.filter(f => f.type === 'img') };
     $('rform').hidden = true; $('rdone').hidden = false;
-    $('rDoneTxt').textContent = `${d.name}，你的人員請款單已送到會計（費用 ${m(d.amount)} 元，給付淨額 ${m(d.amount - d.tax - d.nhi - d.fee)} 元）。可以留一份存檔：`;
+    $('rDoneTxt').textContent = GUEST ? `${d.name}，你的人員請款單已送到誠美，費用會由誠美填寫。可以留一份存檔：` : `${d.name} 的人員請款單已送出（費用 ${m(d.amount)} 元，給付淨額 ${m(d.amount - d.tax - d.nhi - d.fee)} 元）。可以留一份存檔：`;
     scrollTo(0, 0);
   } catch (x) { say(x.message); } finally { b.disabled = false; b.textContent = '簽名送出'; }
 });
@@ -431,8 +441,40 @@ $('rWord').onclick = () => {
   const html = receiptHtml(lastR).replace('<html>', '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">');
   const a = el('a'); a.href = URL.createObjectURL(new Blob(['﻿', html], { type: 'application/msword' })); a.download = `人員請款單_${lastR.name}_${lastR.date}.doc`; document.body.append(a); a.click(); a.remove();
 };
+// ───────── 誠美補費用 ─────────
+let PENDING = [], FIX = null;
+function drawPending(list) {
+  PENDING = list; $('rpend').hidden = GUEST || !list.length || $('rform').hidden && $('rdone').hidden;
+  $('rpList').replaceChildren(...list.map(x => {
+    const r = el('div', 'row'), a = el('div', 'it'); a.append(el('b', '', x.name), el('div', 'mute', [x.date, x.needs].filter(Boolean).join(' · ')));
+    const btn = el('button', 'pri', '補費用'); btn.onclick = () => startFix(x); r.append(a, btn); return r;
+  }));
+}
+function startFix(x) {
+  FIX = x; document.body.classList.add('fix'); $('rdone').hidden = true; $('rform').hidden = false; $('rpend').hidden = true;
+  $('rTitle').textContent = '補費用：' + x.name; $('rIntro').textContent = '填好費用、代扣和撥款單位，按下去就會用對方原本的簽名產生正式 PDF。';
+  for (const id of ['rReason', 'rAmt']) $(id).value = ''; autoTax();
+  $('rSend').textContent = '補上費用、產生請款單'; $('rCancel').hidden = false; scrollTo(0, 0); $('rReason').focus();
+}
+function endFix() {
+  FIX = null; document.body.classList.remove('fix'); $('rTitle').textContent = '人員請款單';
+  $('rIntro').textContent = '講師、演出、臨時人員等沒有發票的費用，請在這裡填。填完簽名送出，可以下載 Word 或存成 PDF。';
+  $('rSend').textContent = '簽名送出'; $('rCancel').hidden = true;
+}
+$('rCancel').onclick = () => { endFix(); drawPending(PENDING); $('rpend').hidden = !PENDING.length; say(''); };
+async function completeFix(b, d) {
+  if (!d.reason) return say('請填費用摘要'); if (!(d.amount > 0)) return say('請填費用金額'); if (d.amount - d.tax - d.nhi - d.fee <= 0) return say('給付淨額要大於 0');
+  b.disabled = true; b.textContent = '產生中…'; say('');
+  try {
+    const j = await call('rComplete', { id: FIX.id, reason: d.reason, project: d.project, amount: d.amount, tax: d.tax, nhi: d.nhi, fee: d.fee, unit: d.unit });
+    lastR = { ...j.rec, blank: false }; endFix(); drawPending(j.pending || []);
+    $('rform').hidden = true; $('rdone').hidden = false; $('rpend').hidden = !PENDING.length;
+    $('rDoneTxt').textContent = `${j.rec.name} 的人員請款單已補好（費用 ${m(j.rec.amount)} 元），正式 PDF 已存到雲端硬碟「人員請款單」資料夾。`;
+    scrollTo(0, 0);
+  } catch (x) { say(x.message); } finally { b.disabled = false; if (!FIX) b.textContent = '簽名送出'; }
+}
 $('rAgain').onclick = () => {
-  for (const id of ['rReason', 'rAmt']) $(id).value = ''; rFiles = []; drawNeeds(); autoTax();
+  if (FIX) endFix(); for (const id of ['rReason', 'rAmt']) $(id).value = ''; rFiles = []; drawNeeds(); autoTax();
   $('sigB').width = 0; $('rdone').hidden = true; $('rform').hidden = false; sizePad('sigB'); say('');
 };
 </script>
