@@ -165,7 +165,7 @@ body.guest .co{display:none!important}body.fix .payee{display:none!important}bod
       <label><span class="req">戶名</span><input id="rHolder" maxlength="30"></label>
     </div>
   </fieldset>
-  <fieldset class="payee"><legend>應附資料</legend><div class="mute">勾選並上傳，照片或 PDF 都可以。</div><div id="rNeeds"></div>
+  <fieldset class="payee"><legend>匯款資料</legend><div class="mute">請上傳存摺封面（有銀行、帳號、戶名那一頁），照片或 PDF 都可以。</div><div id="rNeeds"></div>
     <input type="file" id="rFile" accept="image/*,application/pdf" hidden></fieldset>
   <fieldset class="payee"><legend>領款人簽名</legend>
     <canvas class="sigpad" id="sigB" aria-label="簽名區"></canvas><button type="button" class="link" data-clear="sigB">清除重簽</button>
@@ -360,7 +360,8 @@ function drawUnits(units) {
   }));
 }
 function drawNeeds() {
-  $('rNeeds').replaceChildren(...NEEDS.map(n => {
+  // 網頁上只讓人上傳匯款資料；PDF 上仍印出範本的全部勾選項
+  $('rNeeds').replaceChildren(...NEEDS.filter(n => n === '匯款資料').map(n => {
     const row = el('div', 'need'), l = el('label', 'chk'), c = el('input'); c.type = 'checkbox'; c.value = n; c.dataset.need = '1';
     const mine = rFiles.filter(f => f.kind === n); if (mine.length) c.checked = true; else c.checked = !!row.dataset.on;
     l.append(c, document.createTextNode(n + (n === '匯款資料' ? '（存摺封面）' : n === '身分證影印本' ? '（正反面）' : '')));
