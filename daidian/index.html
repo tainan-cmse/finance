@@ -76,6 +76,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;letter-spacing:.08em;p
     <label><span class="req">買了什麼</span><input id="item" maxlength="120" placeholder="例：木料、高鐵北上"></label>
     <label><span class="req">日期</span><input id="date" type="date"></label>
     <label>專案<select id="project"></select></label>
+    <label id="otherBox" hidden><span class="req">其他專案名稱</span><input id="other" maxlength="30" placeholder="例：中秋活動、辦公室"></label>
     <label>廠商／店家<input id="vendor" maxlength="60"></label>
     <label>發票或單據號碼<input id="vno" maxlength="40" placeholder="例：AB12345678"></label>
   </div>
@@ -135,7 +136,8 @@ $('loginForm').addEventListener('submit', async e => {
     const j = await call('login');
     $('co').textContent = j.company || $('co').textContent;
     $('hello').textContent = j.name + '，你好'; $('who').hidden = false;
-    $('project').replaceChildren(...(j.projects || []).map(p => new Option(p, p)));
+    $('project').replaceChildren(...(j.projects || []).filter(p => p !== '其他').map(p => new Option(p, p)), new Option('其他', '其他'));
+    $('otherBox').hidden = true;
     $('login').hidden = true; $('form').hidden = false; $('date').value = today();
     drawMine(j.mine || []);
   } catch (x) { PW = ''; say(x.message); } finally { b.disabled = false; }
@@ -163,6 +165,7 @@ function drawFiles() {
   $('addFile').textContent = files.length ? '再加一張' : '拍照或選單據';
 }
 $('copyTax').onclick = async () => { try { await navigator.clipboard.writeText('42641631'); say('已複製統一編號 42641631', true); } catch (e) { say('請手動記下統一編號：42641631'); } };
+$('project').addEventListener('change', () => { const o = $('project').value === '其他'; $('otherBox').hidden = !o; if (o) $('other').focus(); });
 $('addFile').onclick = () => $('file').click();
 $('file').addEventListener('change', async e => {
   const fs = [...e.target.files]; e.target.value = '';
@@ -175,6 +178,7 @@ $('send').addEventListener('click', async e => {
   if (!(d.price > 0)) return say('請填金額');
   if (!d.item) return say('請填買了什麼');
   if (!d.date) return say('請填日期');
+  if (d.project === '其他') { const o = $('other').value.trim(); if (!o) { $('other').focus(); return say('請填其他專案名稱'); } d.project = '其他：' + o; }
   b.disabled = true; b.textContent = '送出中…'; say('');
   try {
     const j = await call('submit', { ...d, files: files.map(f => ({ data: f.data })) });
