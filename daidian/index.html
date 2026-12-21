@@ -35,7 +35,9 @@ button.link{border:0;background:none;padding:4px 0;color:var(--accent);text-deco
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-top:1px solid var(--line)}
 .row .it{overflow-wrap:anywhere}.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .st{font-size:13px;padding:0 8px;border-radius:4px;background:var(--soft);white-space:nowrap;justify-self:end}
-.st.paid{background:var(--okbg);color:var(--ok)}.st.back{background:var(--warnbg);color:var(--warn)}
+.st.paid{background:var(--okbg);color:var(--ok)}.st.back{background:var(--warnbg);color:var(--warn)}.st.gone{text-decoration:line-through;color:var(--mute,#888)}
+.acts{display:flex;gap:6px;justify-content:end}.acts button{font-size:13px;padding:2px 10px}
+#editBar{background:var(--warnbg);color:var(--warn);padding:8px 12px;border-radius:6px}
 .tax{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:var(--soft);border:1px dashed var(--accent)}.tax b{font-size:24px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
 footer{text-align:center;color:var(--mute);font-size:13px;letter-spacing:.08em;padding:8px 0 0}
 .tabs{display:flex;gap:6px;background:var(--soft);padding:4px;border-radius:12px}.tabs button{flex:1;border:0;background:none;font-weight:500}.tabs button[aria-selected=true]{background:var(--card);color:var(--accent);font-weight:700;box-shadow:0 1px 3px #0001}
@@ -78,6 +80,7 @@ body.guest .co{display:none!important}body.fix .payee{display:none!important}bod
 
 <section class="card" id="form" hidden>
   <h2>填一筆代墊款</h2>
+  <div id="editBar" hidden></div>
   <div class="mute">一張單據填一筆。送出後會計會收到，確認後幫你請款。</div>
   <div>
     <button type="button" id="addFile">拍照或選單據</button>
@@ -108,7 +111,7 @@ body.guest .co{display:none!important}body.fix .payee{display:none!important}bod
     </div>
     <div><div class="mute">在框裡簽名</div><canvas class="sigpad" id="sigA" aria-label="簽名區"></canvas><button type="button" class="link" data-clear="sigA">清除重簽</button></div>
   </fieldset>
-  <div><button class="pri" id="send">送出</button></div>
+  <div><button class="pri" id="send">送出</button> <button type="button" id="editCancel" hidden>取消修改</button></div>
 </section>
 
 <section class="card" id="mine" hidden>
@@ -227,14 +230,28 @@ const stLabel = s => s || '已送出';
 function drawMine(list) {
   $('mine').hidden = false;
   const by = k => list.filter(x => k(x.status)).reduce((t, x) => t + x.price, 0);
-  const tiles = [['全部', list.reduce((t, x) => t + x.price, 0), list.length + ' 筆'], ['還沒出款', by(s => s !== '已出款' && s !== '退回'), ''], ['已出款', by(s => s === '已出款'), '']];
+  const live = list.filter(x => x.status !== '撤回');
+  const tiles = [['全部', live.reduce((t, x) => t + x.price, 0), live.length + ' 筆'], ['還沒出款', by(s => s !== '已出款' && s !== '退回' && s !== '撤回'), ''], ['已出款', by(s => s === '已出款'), '']];
   $('sum').replaceChildren(...tiles.map(([t, v, sub]) => { const d = el('div'); d.append(el('span', 'mute', t), el('b', '', m(v))); if (sub) d.append(el('span', 'mute', sub)); return d; }));
   if (!list.length) { $('list').replaceChildren(el('p', 'mute', '還沒有紀錄。')); return; }
   $('list').replaceChildren(...list.map(x => {
     const r = el('div', 'row');
     const a = el('div', 'it'); a.append(el('b', '', x.item), el('div', 'mute', [x.date, x.vendor, x.files ? `單據 ${x.files} 張` : '沒附單據'].filter(Boolean).join(' · ')));
     const b = el('div'); b.style.display = 'grid'; b.style.gap = '4px';
-    b.append(el('b', 'num', m(x.price)), el('span', 'st' + (x.status === '已出款' ? ' paid' : x.status === '退回' ? ' back' : ''), stLabel(x.status)));
+    b.append(el('b', 'num', m(x.price)), el('span', 'st' + (x.status === '已出款' ? ' paid' : x.status === '退回' ? ' back' : x.status === '撤回' ? ' gone' : ''), stLabel(x.status)));
+    if (!x.status) {
+      // 會計還沒收：可以自己修改或撤回
+      const acts = el('div', 'acts'), ed = el('button', '', '修改'), wd = el('button', '', '撤回');
+      ed.type = wd.type = 'button';
+      ed.onclick = () => startEdit(x);
+      wd.onclick = async () => {
+        if (wd.dataset.arm !== '1') { wd.dataset.arm = '1'; wd.textContent = '確定撤回？'; return; }
+        wd.disabled = true;
+        try { const j = await call('withdraw', { id: x.id }); if (EDIT === x.id) endEdit(); say(`已撤回：${x.item} ${m(x.price)} 元。紀錄會留著，會計不會再處理這筆。`, true); drawMine(j.mine || []); }
+        catch (e) { say(e.message); wd.disabled = false; }
+      };
+      acts.append(ed, wd); b.append(acts);
+    }
     r.append(a, b); return r;
   }));
 }
@@ -291,12 +308,44 @@ $('file').addEventListener('change', async e => {
   drawFiles();
 });
 
+// ───── 修改自己填的一筆（會計還沒收之前）─────
+let EDIT = '';
+function startEdit(x) {
+  EDIT = x.id; files = []; drawFiles();
+  $('price').value = x.price; $('item').value = x.item; $('date').value = x.date; $('vendor').value = x.vendor || ''; $('vno').value = x.vno || '';
+  $('note').value = String(x.note || '').replace(/^無單據，已簽代墊領據；?/, '');
+  const p = String(x.project || ''), sel = $('project');
+  if (p.startsWith('其他：')) { sel.value = '其他'; $('other').value = p.slice(3); $('otherBox').hidden = false; }
+  else { if (p && ![...sel.options].some(o => o.value === p)) sel.add(new Option(p, p), 0); sel.value = p; $('otherBox').hidden = true; }
+  $('nodoc').checked = false; $('nodocBox').hidden = true; $('nodoc').parentElement.hidden = true;
+  $('price').disabled = $('item').disabled = !!x.sig;
+  $('editBar').textContent = `正在修改：${x.item} ${m(x.price)} 元。` + (x.files ? `原本的單據 ${x.files} 張會留著，` : '') + (x.sig ? '這筆簽了代墊領據，金額和品項不能改。' : '要補單據可以再加。');
+  $('editBar').hidden = false; $('send').textContent = '儲存修改'; $('editCancel').hidden = false;
+  say(''); $('form').scrollIntoView({ behavior: 'smooth' });
+}
+function endEdit() {
+  EDIT = ''; files = []; drawFiles();
+  for (const k of ['price', 'item', 'vendor', 'vno', 'note', 'other']) $(k).value = '';
+  $('price').disabled = $('item').disabled = false; $('nodoc').parentElement.hidden = false;
+  $('editBar').hidden = true; $('send').textContent = '送出'; $('editCancel').hidden = true;
+  $('date').value = today(); $('project').selectedIndex = 0; $('otherBox').hidden = $('project').value !== '其他';
+}
+$('editCancel').addEventListener('click', () => { endEdit(); say(''); });
+
 $('send').addEventListener('click', async e => {
   const b = e.target, d = { price: Number($('price').value), item: $('item').value.trim(), date: $('date').value, project: $('project').value, vendor: $('vendor').value.trim(), vno: $('vno').value.trim(), note: $('note').value.trim() };
   if (!(d.price > 0)) return say('請填金額');
   if (!d.item) return say('請填買了什麼');
   if (!d.date) return say('請填日期');
   if (d.project === '其他') { const o = $('other').value.trim(); if (!o) { $('other').focus(); return say('請填其他專案名稱'); } d.project = '其他：' + o; }
+  if (EDIT) {
+    b.disabled = true; b.textContent = '儲存中…'; say('');
+    try {
+      const j = await call('edit', { ...d, id: EDIT, files: files.map(f => ({ data: f.data })) });
+      endEdit(); say(`已改好：${d.item} ${m(d.price)} 元。`, true); if (j.mine) drawMine(j.mine); scrollTo(0, 0);
+    } catch (x) { say(x.message); b.textContent = '儲存修改'; } finally { b.disabled = false; if (!EDIT) b.textContent = '送出'; }
+    return;
+  }
   b.disabled = true; b.textContent = '送出中…'; say('');
   try {
     if ($('nodoc').checked) {
